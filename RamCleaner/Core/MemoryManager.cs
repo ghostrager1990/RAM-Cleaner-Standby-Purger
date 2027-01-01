@@ -3,6 +3,8 @@ using System.Runtime.InteropServices;
 
 namespace RamCleaner.Core
 {
+    public readonly record struct FlushResult(bool Succeeded, long FreedBytes);
+
     public static class MemoryManager
     {
         public static bool EnablePrivilege(string privilegeName)
@@ -42,6 +44,27 @@ namespace RamCleaner.Core
             }
         }
 
+        public static ulong GetAvailablePhysicalBytes()
+        {
+            var memStatus = NativeMethods.MEMORYSTATUSEX.Create();
+            return NativeMethods.GlobalMemoryStatusEx(ref memStatus)
+                ? memStatus.ullAvailPhys
+                : 0;
+        }
+
+        public static string FormatBytes(long bytes)
+        {
+            if (bytes <= 0) return "0 MB";
+
+            double mb = bytes / (1024.0 * 1024.0);
+            if (mb >= 1024.0)
+            {
+                return $"{mb / 1024.0:0.00} GB";
+            }
+
+            return $"{mb:0} MB";
+        }
+
         public static bool FlushCommand(NativeMethods.SYSTEM_MEMORY_LIST_COMMAND command)
         {
             try
@@ -70,6 +93,19 @@ namespace RamCleaner.Core
             }
         }
 
+        private static FlushResult ExecuteWithStats(Func<bool> action)
+        {
+            ulong before = GetAvailablePhysicalBytes();
+            bool succeeded = action();
+            ulong after = GetAvailablePhysicalBytes();
+
+            long freed = (before > 0 && after > before)
+                ? (long)(after - before)
+                : 0;
+
+            return new FlushResult(succeeded, freed);
+        }
+
         public static bool FlushWorkingSets() => FlushCommand(NativeMethods.SYSTEM_MEMORY_LIST_COMMAND.MemoryEmptyWorkingSets);
         public static bool FlushModifiedPageList() => FlushCommand(NativeMethods.SYSTEM_MEMORY_LIST_COMMAND.MemoryFlushModifiedList);
         public static bool FlushPriority0StandbyList() => FlushCommand(NativeMethods.SYSTEM_MEMORY_LIST_COMMAND.MemoryPurgeLowPriorityStandbyList);
@@ -83,5 +119,11 @@ namespace RamCleaner.Core
             bool r4 = FlushStandbyList();
             return r1 && r2 && r3 && r4;
         }
+
+        public static FlushResult FlushWorkingSetsWithStats() => ExecuteWithStats(FlushWorkingSets);
+        public static FlushResult FlushModifiedPageListWithStats() => ExecuteWithStats(FlushModifiedPageList);
+        public static FlushResult FlushPriority0StandbyListWithStats() => ExecuteWithStats(FlushPriority0StandbyList);
+        public static FlushResult FlushStandbyListWithStats() => ExecuteWithStats(FlushStandbyList);
+        public static FlushResult FlushAllWithStats() => ExecuteWithStats(FlushAll);
     }
 }
