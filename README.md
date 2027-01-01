@@ -60,6 +60,9 @@ Grab the latest build from **[Releases](https://github.com/ghostrager1990/RAM-Cl
 > [!TIP]
 > Flushing RAM won't crash running games, though purging mid-game can cause brief micro-stutter while assets reload. Run **Clean All** before launching—or add your game `.exe` to the **Exclusion List**.
 
+> [!NOTE]
+> **Windows SmartScreen warning?** Because this is a free, open-source solo project without a paid Authenticode certificate, Windows may show *"Windows protected your PC"* on first launch. Click **More info → Run anyway**—all release zips are built transparently from this source code by GitHub Actions, and you can scan any file on [VirusTotal](https://www.virustotal.com/) or build from source yourself.
+
 ---
 
 ## ☕ Support Development
