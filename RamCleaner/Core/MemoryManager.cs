@@ -26,7 +26,8 @@ namespace RamCleaner.Core
                     Attributes = NativeMethods.SE_PRIVILEGE_ENABLED
                 };
 
-                return NativeMethods.AdjustTokenPrivileges(tokenHandle, false, ref privileges, 0, IntPtr.Zero, IntPtr.Zero);
+                return NativeMethods.AdjustTokenPrivileges(tokenHandle, false, ref privileges, 0, IntPtr.Zero, IntPtr.Zero)
+                    && Marshal.GetLastWin32Error() == NativeMethods.ERROR_SUCCESS;
             }
             catch
             {
