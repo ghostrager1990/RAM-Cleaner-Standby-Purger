@@ -13,8 +13,13 @@ namespace RamCleaner
 {
     public partial class MainWindow : Window
     {
+        private const string RunRegistryKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+        private const string RunRegistryValueName = "RamCleaner";
+        private static readonly TimeSpan ThresholdFlushCooldown = TimeSpan.FromSeconds(60);
+
         private readonly DispatcherTimer _monitorTimer;
-        private DateTime _lastIntervalFlush = DateTime.Now;
+        private DateTime _lastIntervalFlushUtc = DateTime.UtcNow;
+        private DateTime _lastThresholdFlushUtc = DateTime.MinValue;
         private SettingsData _settings;
         private readonly ObservableCollection<string> _excludedProcesses = new();
 
@@ -45,13 +50,13 @@ namespace RamCleaner
             _settings = AppSettings.Load();
             LoadSettingsToUi();
 
-            // Only auto-hide if specifically launched on Windows startup via --autostart flag
+            // Auto-hide when launched on Windows startup (--autostart) or when Start Minimized is enabled
             Loaded += (s, e) =>
             {
                 string[] args = Environment.GetCommandLineArgs();
                 bool isAutoStart = args.Any(a => a.Equals("--autostart", StringComparison.OrdinalIgnoreCase));
 
-                if (isAutoStart)
+                if (isAutoStart || _settings.StartMinimized)
                 {
                     Hide();
                 }
@@ -116,6 +121,33 @@ namespace RamCleaner
 
             _settings.ExcludedProcesses = _excludedProcesses.ToList();
             AppSettings.Save(_settings);
+            ApplyStartupRegistry(_settings.StartWithWindows);
+        }
+
+        private void ApplyStartupRegistry(bool enable)
+        {
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunRegistryKeyPath, writable: true);
+                if (key == null) return;
+
+                if (enable)
+                {
+                    string? exePath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
+                    if (!string.IsNullOrEmpty(exePath))
+                    {
+                        key.SetValue(RunRegistryValueName, $"\"{exePath}\" --autostart", RegistryValueKind.String);
+                    }
+                }
+                else
+                {
+                    key.DeleteValue(RunRegistryValueName, throwOnMissingValue: false);
+                }
+            }
+            catch
+            {
+                // Ignore registry access failures (e.g., restricted user policy)
+            }
         }
 
         private bool IsExcludedProcessRunning(out string runningProcessName)
@@ -190,11 +222,19 @@ namespace RamCleaner
                     return;
                 }
 
-                // Threshold-based auto-flush
+                DateTime nowUtc = DateTime.UtcNow;
+
+                // Threshold-based auto-flush (with cooldown to avoid thrashing every second)
                 if (ChkThreshold.IsChecked == true && load >= SliderThreshold.Value)
                 {
-                    MemoryManager.FlushAll();
-                    TxtStatus.Text = $"Status: Auto-flushed at {DateTime.Now:HH:mm:ss} (>={SliderThreshold.Value}%)";
+                    if ((nowUtc - _lastThresholdFlushUtc) >= ThresholdFlushCooldown)
+                    {
+                        _lastThresholdFlushUtc = nowUtc;
+                        bool ok = MemoryManager.FlushAll();
+                        TxtStatus.Text = ok
+                            ? $"Status: Auto-flushed at {DateTime.Now:HH:mm:ss} (>={SliderThreshold.Value}%)"
+                            : $"Status: Auto-flush failed at {DateTime.Now:HH:mm:ss} (check Admin privileges)";
+                    }
                 }
 
                 // Interval-based auto-flush
@@ -209,11 +249,13 @@ namespace RamCleaner
                         _ => 30
                     };
 
-                    if ((DateTime.Now - _lastIntervalFlush).TotalMinutes >= intervalMinutes)
+                    if ((nowUtc - _lastIntervalFlushUtc).TotalMinutes >= intervalMinutes)
                     {
-                        MemoryManager.FlushAll();
-                        _lastIntervalFlush = DateTime.Now;
-                        TxtStatus.Text = $"Status: Interval auto-flushed at {DateTime.Now:HH:mm:ss}";
+                        _lastIntervalFlushUtc = nowUtc;
+                        bool ok = MemoryManager.FlushAll();
+                        TxtStatus.Text = ok
+                            ? $"Status: Interval auto-flushed at {DateTime.Now:HH:mm:ss}"
+                            : $"Status: Interval auto-flush failed at {DateTime.Now:HH:mm:ss} (check Admin privileges)";
                     }
                 }
             }
@@ -249,10 +291,15 @@ namespace RamCleaner
 
         private void AddProcessToExclusionList(string processName)
         {
+            processName = processName.Trim();
+            if (string.IsNullOrEmpty(processName)) return;
+
             if (!processName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             {
                 processName += ".exe";
             }
+
+            if (processName.Equals(".exe", StringComparison.OrdinalIgnoreCase)) return;
 
             if (!_excludedProcesses.Contains(processName, StringComparer.OrdinalIgnoreCase))
             {
@@ -277,34 +324,36 @@ namespace RamCleaner
         }
 
         // Manual Flush Button Handlers
+        private void UpdateFlushStatus(string successLabel, string failureLabel, bool succeeded)
+        {
+            TxtStatus.Text = succeeded
+                ? $"Status: {successLabel} at {DateTime.Now:HH:mm:ss}"
+                : $"Status: {failureLabel} (check Admin privileges)";
+        }
+
         private void BtnWorkingSets_Click(object sender, RoutedEventArgs e)
         {
-            MemoryManager.FlushWorkingSets();
-            TxtStatus.Text = $"Status: Flushed Working Sets at {DateTime.Now:HH:mm:ss}";
+            UpdateFlushStatus("Flushed Working Sets", "Failed to flush Working Sets", MemoryManager.FlushWorkingSets());
         }
 
         private void BtnModified_Click(object sender, RoutedEventArgs e)
         {
-            MemoryManager.FlushModifiedPageList();
-            TxtStatus.Text = $"Status: Flushed Modified Page List at {DateTime.Now:HH:mm:ss}";
+            UpdateFlushStatus("Flushed Modified Page List", "Failed to flush Modified Page List", MemoryManager.FlushModifiedPageList());
         }
 
         private void BtnP0Standby_Click(object sender, RoutedEventArgs e)
         {
-            MemoryManager.FlushPriority0StandbyList();
-            TxtStatus.Text = $"Status: Cleared Priority-0 Standby List at {DateTime.Now:HH:mm:ss}";
+            UpdateFlushStatus("Cleared Priority-0 Standby List", "Failed to clear Priority-0 Standby List", MemoryManager.FlushPriority0StandbyList());
         }
 
         private void BtnStandby_Click(object sender, RoutedEventArgs e)
         {
-            MemoryManager.FlushStandbyList();
-            TxtStatus.Text = $"Status: Cleared Standby List at {DateTime.Now:HH:mm:ss}";
+            UpdateFlushStatus("Cleared Standby List", "Failed to clear Standby List", MemoryManager.FlushStandbyList());
         }
 
         private void BtnFlushAll_Click(object sender, RoutedEventArgs e)
         {
-            MemoryManager.FlushAll();
-            TxtStatus.Text = $"Status: Completed Full Flush at {DateTime.Now:HH:mm:ss}";
+            UpdateFlushStatus("Completed Full Flush", "Full flush did not complete", MemoryManager.FlushAll());
         }
 
         // Window Lifecycle & System Tray Routing
@@ -342,6 +391,7 @@ namespace RamCleaner
         {
             SaveUiToSettings();
             _monitorTimer.Stop();
+            TrayIcon.Dispose();
             Application.Current.Shutdown();
         }
     }

@@ -41,7 +41,7 @@ A lightweight, dark-themed Windows utility designed to monitor physical RAM and 
 
 ## 🚀 Download & Installation
 
-1. Download **`RamCleaner-v1.0.0-win-x64.zip`** from the **[Releases](https://github.com/ghostrager1990/RAM-Cleaner-Standby-Purger/releases)** section.
+1. Download the latest `win-x64` release zip from the **[Releases](https://github.com/ghostrager1990/RAM-Cleaner-Standby-Purger/releases)** section.
 2. Extract the archive anywhere on your system.
 3. Launch `RamCleaner.exe` (Run as Administrator is requested automatically via manifest for kernel memory privileges).
 

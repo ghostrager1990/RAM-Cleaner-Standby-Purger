@@ -8,16 +8,19 @@ namespace RamCleaner.Core
         public const int SE_PRIVILEGE_ENABLED = 0x00000002;
         public const int TOKEN_ADJUST_PRIVILEGES = 0x0020;
         public const int TOKEN_QUERY = 0x0008;
+        public const int ERROR_SUCCESS = 0;
 
         public const string SE_PROFILE_SINGLE_PROCESS_NAME = "SeProfileSingleProcessPrivilege";
         public const string SE_INCREASE_QUOTA_NAME = "SeIncreaseQuotaPrivilege";
 
         public enum SYSTEM_MEMORY_LIST_COMMAND
         {
-            MemoryEmptyWorkingSets = 1,
-            MemoryFlushModifiedList = 2,
-            MemoryPurgeStandbyList = 3,
-            MemoryPurgeLowPriorityStandbyList = 4
+            MemoryCaptureAccessedBits = 0,
+            MemoryCaptureAndResetAccessedBits = 1,
+            MemoryEmptyWorkingSets = 2,
+            MemoryFlushModifiedList = 3,
+            MemoryPurgeStandbyList = 4,
+            MemoryPurgeLowPriorityStandbyList = 5
         }
 
         public enum SYSTEM_INFORMATION_CLASS
