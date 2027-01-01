@@ -1,4 +1,5 @@
-﻿using System.Threading;
+﻿using System;
+using System.Threading;
 using System.Windows;
 
 namespace RamCleaner
@@ -10,10 +11,13 @@ namespace RamCleaner
     {
         private const string SingleInstanceMutexName = @"Local\RamCleaner_StandbyPurger_SingleInstance";
         private Mutex? _singleInstanceMutex;
+        private bool _ownsMutex;
 
         protected override void OnStartup(StartupEventArgs e)
         {
             _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out bool createdNew);
+            _ownsMutex = createdNew;
+
             if (!createdNew)
             {
                 MessageBox.Show(
@@ -32,7 +36,11 @@ namespace RamCleaner
         {
             if (_singleInstanceMutex != null)
             {
-                try { _singleInstanceMutex.ReleaseMutex(); } catch (ApplicationException) { }
+                if (_ownsMutex)
+                {
+                    try { _singleInstanceMutex.ReleaseMutex(); } catch (ApplicationException) { }
+                    _ownsMutex = false;
+                }
                 _singleInstanceMutex.Dispose();
                 _singleInstanceMutex = null;
             }
