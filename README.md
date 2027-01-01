@@ -27,21 +27,24 @@ A lightweight, dark-themed Windows utility designed to monitor physical RAM and 
 ## ✨ Features
 
 * **⚡ Native NT Kernel Purging:** Direct invocation of `NtSetSystemInformation` with elevated token privileges to flush memory caches instantly.
-* **📊 Real-time Memory Meter:** Live physical RAM gauge tracking exact load percentage and utilized/total capacity.
+* **📊 Real-time Memory Meter:** Color-coded physical RAM gauge (green `< 70%`, amber `70–84%`, red `>= 85%`) tracking live load percentage, used/total capacity, and **exact RAM freed** after every flush.
 * **🎯 Granular Flush Controls:**
   * **Working Sets:** Trims idle memory pages across user-mode processes.
   * **Modified Page List:** Forces dirty cache writeback to disk.
   * **Standby List (Priority 0):** Evicts only low-priority cached memory.
   * **Standby List (All):** Fully purges the standby cache for maximum free RAM.
-* **⏱️ Automation Triggers:** Configurable threshold (e.g., auto-flush when RAM ≥ 85%) and interval timer flushes (15m, 30m, 1h, 2h).
-* **🎮 Game Pause / Exclusion List:** Suspends scheduled and threshold cleanups when user-defined games or heavy applications are running to avoid mid-session micro-stutters.
-* **🪟 Low Overhead Tray Service:** Minimizes to the taskbar tray with quick context-menu flush actions.
+* **⏱️ Automation Triggers:** Configurable threshold (with a 60s cooldown to prevent thrashing) and interval timer flushes (15m, 30m, 1h, 2h).
+* **🎮 Game Pause / Exclusion List:** Suspends scheduled and threshold cleanups when user-defined games or heavy applications are running—supports Explorer `.exe` browsing, `Enter` to add, and `Delete` to remove.
+* **🚀 Silent Elevated Startup & Single-Instance Guard:** Uses Windows Task Scheduler (`/RL HIGHEST`, with `HKCU\...\Run` fallback) for silent tray startup on login, and prevents launching duplicate instances.
+* **🪟 Low Overhead Tray Service:** Cohesive dark theme, live RAM usage tray tooltip, and quick context-menu flush actions.
 
 ---
 
 ## 🚀 Download & Installation
 
-1. Download the latest `win-x64` release zip from the **[Releases](https://github.com/ghostrager1990/RAM-Cleaner-Standby-Purger/releases)** section.
+1. Visit the **[Releases](https://github.com/ghostrager1990/RAM-Cleaner-Standby-Purger/releases)** section and download one of the builds:
+   * **`RamCleaner-v1.1.0-win-x64-slim.zip` (~485 KB):** Recommended if you already have **.NET 8 Desktop Runtime** installed.
+   * **`RamCleaner-v1.1.0-win-x64.zip` (~66 MB):** Self-contained standalone build (no .NET install required).
 2. Extract the archive anywhere on your system.
 3. Launch `RamCleaner.exe` (Run as Administrator is requested automatically via manifest for kernel memory privileges).
 
